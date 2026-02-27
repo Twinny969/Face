@@ -1,0 +1,97 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Caricature Maker v3</title>
+    <meta name="theme-color" content="#1a1a1a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <style>
+        * { -webkit-tap-highlight-color: transparent; user-select: none; box-sizing: border-box; }
+        body { font-family: sans-serif; text-align: center; background: #1a1a1a; color: white; margin: 0; padding: 15px; }
+        canvas { width: 100%; border-radius: 12px; background: #333; margin: 15px 0; border: 2px solid #444; }
+        .menu { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        button { padding: 15px; border: none; border-radius: 10px; background: #3498db; color: white; font-weight: bold; }
+        .btn-save { background: #27ae60; grid-column: span 2; margin-top: 10px; }
+        .btn-reset { background: #e74c3c; grid-column: span 2; }
+        input { background: #333; padding: 10px; width: 100%; color: white; border-radius: 8px; }
+        #status { color: #f1c40f; margin: 10px 0; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h1>Caricature Maker</h1>
+    <p id="status">Waking up AI...</p>
+    <input type="file" id="imageUpload" accept="image/*">
+    <canvas id="mainCanvas"></canvas>
+
+    <div class="menu">
+        <button onclick="distort(1.8)">👁️ Big Eyes</button>
+        <button onclick="distort(2.2)">👄 Big Smile</button>
+        <button onclick="applySketch()">🎨 Sketch</button>
+        <button onclick="resetImg()" class="btn-reset">🔄 Reset</button>
+        <button onclick="saveImg()" class="btn-save">💾 Save to Gallery</button>
+    </div>
+
+<script>
+    const status = document.getElementById('status');
+    const canvas = document.getElementById('mainCanvas');
+    const ctx = canvas.getContext('2d');
+    let imgFile = null;
+
+    // We are using a more compatible model link
+    async function init() {
+        const URL = "https://raw.githubusercontent.com/ml5js/ml5-data-and-models/main/models/faceapi/";
+        try {
+            await faceapi.nets.ssdMobilenetv1.loadFromUri(URL);
+            await faceapi.nets.faceLandmark68Net.loadFromUri(URL);
+            status.innerText = "AI Ready! Upload a selfie.";
+        } catch (e) {
+            status.innerText = "AI Offline. Try using a Wi-Fi connection.";
+        }
+    }
+    init();
+
+    document.getElementById('imageUpload').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        imgFile = await faceapi.bufferToImage(file);
+        canvas.width = imgFile.width;
+        canvas.height = imgFile.height;
+        ctx.drawImage(imgFile, 0, 0);
+        status.innerText = "Photo loaded.";
+    });
+
+    async function distort(scale) {
+        if (!imgFile) return;
+        status.innerText = "Processing...";
+        const face = await faceapi.detectSingleFace(canvas).withFaceLandmarks();
+        if (!face) { status.innerText = "Face not found!"; return; }
+
+        const parts = [face.landmarks.getLeftEye(), face.landmarks.getRightEye(), face.landmarks.getMouth()];
+        parts.forEach(p => {
+            const center = p[0];
+            const size = canvas.width * 0.25;
+            const zoom = size * scale;
+            ctx.drawImage(canvas, center.x - size/2, center.y - size/2, size, size, center.x - zoom/2, center.y - zoom/2, zoom, zoom);
+        });
+        status.innerText = "Done!";
+    }
+
+    function applySketch() {
+        ctx.filter = 'grayscale(100%) contrast(500%)';
+        ctx.drawImage(canvas, 0, 0);
+        ctx.filter = 'none';
+    }
+
+    function resetImg() { ctx.drawImage(imgFile, 0, 0); }
+    
+    function saveImg() {
+        const link = document.createElement('a');
+        link.download = 'funny.png';
+        link.href = canvas.toDataURL();
+        link.click();
+    }
+</script>
+</body>
+</html>
